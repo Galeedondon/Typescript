@@ -1,0 +1,32 @@
+{
+  "name": "my-ts-backend",
+  "version": "1.0.0",
+  "description": "TypeScript + Node.js + Prisma + PostgreSQL CRUD API",
+  "main": "dist/index.js",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "scheduler": "tsx src/scheduler.ts",
+    "scheduler:watch": "tsx watch src/scheduler.ts",
+    "build": "tsc",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.22.0",
+    "@types/mqtt": "^0.0.34",
+    "bullmq": "^5.73.3",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.1",
+    "express": "^5.2.1",
+    "ioredis": "^5.10.1",
+    "mqtt": "^5.15.1"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^25.5.2",
+    "prisma": "^5.22.0",
+    "tsx": "^4.21.0",
+    "typescript": "^6.0.2"
+  }
+}

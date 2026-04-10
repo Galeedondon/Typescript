@@ -1,0 +1,45 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+
+// ====================== MyDB ======================
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  created_at DateTime @default(now())
+
+  @@map("users")   // 對應到資料表名稱 users
+}
+
+ model CatImage {
+   id        String   @id @default(cuid())  // 唯一ID
+   tags      String[]  // 标签数组
+   created_at DateTime @default(now())
+   url       String
+   mimetype  String
+   
+   @@map("cat_images")
+ }
+
+  model SubCatImage {
+   id        String   @id @default(cuid())  // 唯一ID
+   tags      String[]  // 标签数组
+   created_at DateTime @default(now())
+   url       String
+   mimetype  String
+   
+   @@map("sub_cat_images")
+ }
