@@ -173,29 +173,137 @@ npm run build           # Compile TypeScript
 npm start              # Run compiled production code
 ```
 
-## Project Structure
+## Project Structure (Three-Layer Architecture)
 
 ```
 src/
+  ├── clients/
+  │   └── MQTTClient.ts              # 🔌 MQTT client component (async methods)
+  ├── config/
+  │   ├── mqttConfig.ts              # ⚙️  MQTT configuration factory
+  │   └── envValidator.ts            # ✓ Environment variable validation
+  ├── controllers/
+  │   └── CatImageController.ts      # 🎮 Control layer - coordinates business flow
+  ├── services/
+  │   └── CatImageService.ts         # 🧠 Service layer - implements business logic
+  ├── repositories/
+  │   └── CatImageRepository.ts      # 💾 Data access layer - database operations
   ├── routes/
-  │   ├── index.ts              # CRUD operations example
-  │   ├── mqtt.ts               # MQTT client implementation
-  │   └── myTestMqtt.ts         # MQTT integration with database
+  │   ├── index.ts                   # CRUD operations
+  │   ├── mqtt.ts                    # ⚠️  Compatibility layer - re-exports from clients/
+  │   ├── mqtt-api.ts                # MQTT API endpoints
+  │   └── mqtt.test.ts               # MQTT tests
   ├── jobs/
-  │   └── catImageQueue.ts      # Redis job queue configuration
+  │   └── catImageQueue.ts           # Redis job queue & task scheduling
+  ├── types/
+  │   └── architecture.ts            # Architecture interface definitions
   ├── generated/
-  │   └── prisma/               # Auto-generated Prisma client
-  ├── scheduler.ts              # Job scheduler entry point
-  └── index.ts                  # Main API entry point
+  │   └── prisma/                    # Auto-generated Prisma client
+  ├── scheduler.ts                   # Job scheduler entry point
+  ├── types.ts                       # TypeScript type definitions
+  ├── index.ts                       # Main entry point - creates layer instances
+  └── ARCHITECTURE_REFERENCE.ts      # Complete architecture guide & checklist
 
 prisma/
-  ├── schema.prisma             # Database schema definition
-  └── migrations/               # Database migration history
+  ├── schema.prisma                  # Database schema definition
+  └── migrations/                    # Database migration history
 
-dist/                           # Compiled JavaScript (auto-generated)
-package.json                    # Dependencies and npm scripts
-tsconfig.json                   # TypeScript configuration
+dist/                                # Compiled JavaScript (auto-generated)
+package.json                         # Dependencies and npm scripts
+tsconfig.json                        # TypeScript configuration
 ```
+
+### Architecture Layers Explanation
+
+| Layer | Files | Responsibility |
+|-------|-------|-----------------|
+| **Controller** | `controllers/*.ts` | Controls application flow, coordinates Service & external systems (MQTT, Redis) |
+| **Service** | `services/*.ts` | Implements business logic, validates data, uses Repository |
+| **Repository** | `repositories/*.ts` | Handles all database operations using Prisma ORM |
+| **Routes** | `routes/*.ts` | Provides compatibility layer and MQTT client implementation |
+
+### Dependency Flow (Unidirectional)
+
+```
+Job Queue / API Routes
+    │ calls only
+    ▼
+┌──────────────────────────────┐
+│ Controller                   │  ← Main entry point
+│ (orchestration & external)   │
+└──────────────────────────────┘
+    │ calls only
+    ▼
+┌──────────────────────────────┐
+│ Service                      │  ← Business logic
+│ (validation & processing)    │
+└──────────────────────────────┘
+    │ calls only
+    ▼
+┌──────────────────────────────┐
+│ Repository                   │  ← Data access
+│ (database operations)        │
+└──────────────────────────────┘
+    │ uses
+    ▼
+Prisma ORM → PostgreSQL Database
+```
+
+#### Import Rules (IMPORTANT!)
+
+**Repository Layer** can import:
+- ✅ Prisma client
+- ✅ Types and interfaces
+- ✅ Utility functions
+- ❌ Service or Controller (breaks architecture!)
+- ❌ MQTT, Redis, or external systems
+
+**Service Layer** can import:
+- ✅ Repository
+- ✅ Types and interfaces
+- ✅ Utility functions
+- ❌ Controller (breaks architecture!)
+- ❌ MQTT, Redis, or external systems (should go through Controller)
+
+**Controller Layer** can import:
+- ✅ Service
+- ✅ External systems (MQTT, Redis, etc)
+- ✅ Types and interfaces
+- ✅ Utility functions
+- ❌ Repository directly (must go through Service!)
+
+#### Layer Initialization (src/index.ts)
+
+Layers MUST be created bottom-up with dependency injection:
+
+```typescript
+// Step 1: Create Repository (has no dependencies)
+const repository = new CatImageRepository();
+
+// Step 2: Create Service (depends on Repository)
+const service = new CatImageService(repository);
+
+// Step 3: Create Controller (depends on Service)
+const controller = new CatImageController(service);
+
+// Step 4: Export ONLY the Controller
+export { controller };
+```
+
+#### How Job Queue Uses Controller
+
+```typescript
+// ✅ CORRECT: Job Queue calls Controller
+import { catImageController } from './index'
+
+await catImageController.insertCatImage();
+
+// ❌ WRONG: Bypassing Controller
+import { catImageService } from './index'
+await catImageService.insertCatImageFromAPI();  // Don't do this!
+```
+
+For detailed explanation, see [THREE_LAYER_ARCHITECTURE.md](./THREE_LAYER_ARCHITECTURE.md) and [ARCHITECTURE_REFERENCE.ts](./src/ARCHITECTURE_REFERENCE.ts)
 
 ## Database Schema
 
@@ -299,6 +407,64 @@ Ensure the MQTT broker (emqx.io) is accessible from your network. The public bro
 
 ## Configuration
 
+### MQTT Configuration
+
+The project uses a factory pattern for MQTT configuration with three methods:
+
+#### 1. Get MQTT Config from Environment
+```typescript
+import { getMQTTConfig } from './config/mqttConfig';
+
+const config = getMQTTConfig();
+// Returns config from process.env with validation
+```
+
+#### 2. Create MQTT Client (Recommended)
+```typescript
+import { createMQTTClient } from './config/mqttConfig';
+
+const client = createMQTTClient();
+await client.connectAsync();
+await client.publishAsync('/topic', 'message');
+```
+
+#### 3. Override Configuration (for Testing)
+```typescript
+import { getMQTTConfigWithOverrides } from './config/mqttConfig';
+
+const config = getMQTTConfigWithOverrides({
+  brokerUrl: 'mqtt://test-broker:1883',
+});
+```
+
+### MQTT Client Methods
+
+All MQTT methods use async/await pattern with `Async` suffix for clarity:
+
+| Method | Purpose |
+|--------|---------|
+| `connectAsync()` | Connect to MQTT broker |
+| `publishAsync(topic, message, qos)` | Publish message to topic |
+| `subscribeAsync(topic, qos)` | Subscribe to single topic |
+| `subscribeMultipleAsync(topics)` | Subscribe to multiple topics |
+| `unsubscribeAsync(topic)` | Unsubscribe from topic |
+| `disconnectAsync()` | Disconnect from broker |
+| `onMessage(callback)` | Register message handler |
+| `offMessage(callback)` | Unregister message handler |
+| `getIsConnected()` | Check connection status |
+| `getSubscribedTopics()` | Get list of subscribed topics |
+
+### Environment Variables (MQTT)
+
+Create `.env` file with:
+```
+MQTT_BROKER_URL=mqtt://broker.emqx.io:1883
+MQTT_USERNAME=emqx
+MQTT_PASSWORD=public
+```
+
+For details, see [MQTT_CONFIG_GUIDE.md](./MQTT_CONFIG_GUIDE.md) and [MQTTCLIENT_REFACTORING.md](./MQTTCLIENT_REFACTORING.md)
+
 ### Modify Job Schedule Frequency
 
 Edit `src/jobs/catImageQueue.ts` to change task intervals:
@@ -380,18 +546,39 @@ docker rm redis-job-queue
 
 ## Architecture
 
-### MQTT Flow
-1. `insertCatImage()` fetches cat images from cataas API
-2. `testMQTT()` publishes images to MQTT broker
-3. `testMQTT()` subscribes to receive the messages
-4. `subCatImage()` automatically inserts received data into `subCatImage` table
+### Three-Layer Architecture Pattern
 
-### Job Queue Flow
-1. **Redis** stores job definitions and execution history
-2. **BullMQ** manages job scheduling and execution
-3. **Worker** processes jobs and calls corresponding functions
-4. **QueueEvents** monitors and logs job completion/failure
-5. System recovers gracefully on restart
+The project follows a clean three-layer architecture (MVC-style) for better code organization and maintainability:
+
+```
+┌─────────────────────────────┐
+│  Controller Layer           │  ← Coordinates flows
+│  CatImageController         │    (MQTT, Redis, etc.)
+└────────────┬────────────────┘
+             │
+┌────────────▼────────────────┐
+│  Service Layer              │  ← Business logic
+│  CatImageService            │    (validation, transformation)
+└────────────┬────────────────┘
+             │
+┌────────────▼────────────────┐
+│  Repository Layer           │  ← Data access
+│  CatImageRepository         │    (CRUD operations)
+└────────────┬────────────────┘
+             │
+┌────────────▼────────────────┐
+│  PostgreSQL Database        │
+└─────────────────────────────┘
+```
+
+**Benefits:**
+- ✅ Single Responsibility: Each layer has one purpose
+- ✅ Easy to Test: Test each layer independently
+- ✅ Easy to Maintain: Clear separation of concerns
+- ✅ Easy to Extend: Add features without affecting other layers
+- ✅ Code Reuse: Services can be used by multiple Controllers
+
+**For detailed documentation**, see [THREE_LAYER_ARCHITECTURE.md](./THREE_LAYER_ARCHITECTURE.md)
 
 ## Dependencies
 

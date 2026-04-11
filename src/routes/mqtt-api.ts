@@ -1,5 +1,6 @@
 import express, { Request, Response } from 'express';
-import { MQTTClient, MQTTConfig } from './mqtt.js';
+import { MQTTClient } from '../clients/MQTTClient.js';
+import type { MQTTConfig } from '../types.js';
 
 const router = express.Router();
 
@@ -16,7 +17,7 @@ const initMQTT = async () => {
   };
 
   mqttClient = new MQTTClient(config);
-  await mqttClient.connect();
+  await mqttClient.connectAsync();
 };
 
 /**
@@ -31,7 +32,7 @@ router.get('/mqtt/status', (req: Request, res: Response) => {
   }
 
   res.json({
-    connected: mqttClient.isConnected(),
+    connected: mqttClient.getIsConnected(),
     subscribedTopics: mqttClient.getSubscribedTopics(),
     message: 'MQTT client is ready'
   });
@@ -51,13 +52,13 @@ router.post('/mqtt/publish', async (req: Request, res: Response) => {
       });
     }
 
-    if (!mqttClient || !mqttClient.isConnected()) {
+    if (!mqttClient || !mqttClient.getIsConnected()) {
       return res.status(500).json({ 
         error: 'MQTT client not connected' 
       });
     }
 
-    await mqttClient.publish(topic, message, qos);
+    await mqttClient.publishAsync(topic, message, qos);
 
     res.json({
       success: true,
@@ -87,13 +88,13 @@ router.post('/mqtt/subscribe', async (req: Request, res: Response) => {
       });
     }
 
-    if (!mqttClient || !mqttClient.isConnected()) {
+    if (!mqttClient || !mqttClient.getIsConnected()) {
       return res.status(500).json({ 
         error: 'MQTT client not connected' 
       });
     }
 
-    await mqttClient.subscribe(topic, qos);
+    await mqttClient.subscribeAsync(topic, qos);
 
     res.json({
       success: true,
@@ -123,13 +124,13 @@ router.post('/mqtt/subscribe-multiple', async (req: Request, res: Response) => {
       });
     }
 
-    if (!mqttClient || !mqttClient.isConnected()) {
+    if (!mqttClient || !mqttClient.getIsConnected()) {
       return res.status(500).json({ 
         error: 'MQTT client not connected' 
       });
     }
 
-    await mqttClient.subscribeMultiple(topics, qos);
+    await mqttClient.subscribeMultipleAsync(topics, qos);
 
     res.json({
       success: true,
@@ -160,13 +161,13 @@ router.post('/mqtt/unsubscribe', async (req: Request, res: Response) => {
       });
     }
 
-    if (!mqttClient || !mqttClient.isConnected()) {
+    if (!mqttClient || !mqttClient.getIsConnected()) {
       return res.status(500).json({ 
         error: 'MQTT client not connected' 
       });
     }
 
-    await mqttClient.unsubscribe(topic);
+    await mqttClient.unsubscribeAsync(topic);
 
     res.json({
       success: true,

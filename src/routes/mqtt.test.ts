@@ -1,4 +1,5 @@
-import { MQTTClient, MQTTConfig } from './mqtt.js';
+import { MQTTClient } from '../clients/MQTTClient.js';
+import type { MQTTConfig } from '../types.js';
 
 /**
  * Test Suite for MQTT Client
@@ -21,8 +22,8 @@ async function testConnection() {
   const client = new MQTTClient(config);
   
   try {
-    await client.connect();
-    const isConnected = client.isConnected();
+    await client.connectAsync();
+    const isConnected = client.getIsConnected();
     console.log(`   ✅ Connected: ${isConnected}\n`);
     return client;
   } catch (error) {
@@ -38,8 +39,8 @@ async function testSubscribe(client: MQTTClient) {
   console.log('📝 Test 2: Subscribe Test');
   
   try {
-    await client.subscribe('/test/topic1', 1);
-    await client.subscribe('/test/topic2', 1);
+    await client.subscribeAsync('/test/topic1', 1);
+    await client.subscribeAsync('/test/topic2', 1);
     
     const topics = client.getSubscribedTopics();
     console.log(`   ✅ Subscribed Topics: ${JSON.stringify(topics)}\n`);
@@ -55,8 +56,8 @@ async function testPublish(client: MQTTClient) {
   console.log('📝 Test 3: Publish Test');
   
   try {
-    await client.publish('/test/topic1', 'Test message 1', 1);
-    await client.publish('/test/topic2', JSON.stringify({ data: 'test' }), 1);
+    await client.publishAsync('/test/topic1', 'Test message 1', 1);
+    await client.publishAsync('/test/topic2', JSON.stringify({ data: 'test' }), 1);
     console.log('   ✅ Messages published successfully\n');
   } catch (error) {
     console.error(`   ❌ Failed: ${error instanceof Error ? error.message : error}\n`);
@@ -71,7 +72,7 @@ async function testSubscribeMultiple(client: MQTTClient) {
   
   try {
     const newTopics = ['/sensor/temp', '/sensor/humidity', '/sensor/pressure'];
-    await client.subscribeMultiple(newTopics, 1);
+    await client.subscribeMultipleAsync(newTopics, 1);
     
     const allTopics = client.getSubscribedTopics();
     console.log(`   ✅ Total subscribed topics: ${allTopics.length}`);
@@ -88,7 +89,7 @@ async function testUnsubscribe(client: MQTTClient) {
   console.log('📝 Test 5: Unsubscribe Test');
   
   try {
-    await client.unsubscribe('/test/topic1');
+    await client.unsubscribeAsync('/test/topic1');
     
     const topics = client.getSubscribedTopics();
     console.log(`   ✅ Remaining topics: ${JSON.stringify(topics)}\n`);
@@ -105,7 +106,7 @@ async function testMessageReceive(client: MQTTClient) {
   console.log('   Publishing test messages...');
   
   try {
-    await client.publish('/test/topic2', 'This is a test message', 1);
+    await client.publishAsync('/test/topic2', 'This is a test message', 1);
     console.log('   ⏳ Listening for 3 seconds...');
     
     await new Promise(resolve => setTimeout(resolve, 3000));
@@ -122,7 +123,7 @@ async function testMessageReceive(client: MQTTClient) {
 async function testConnectionStatus(client: MQTTClient) {
   console.log('📝 Test 7: Connection Status Check');
   
-  const isConnected = client.isConnected();
+  const isConnected = client.getIsConnected();
   console.log(`   Connected: ${isConnected}`);
   console.log(`   ✅ Status check completed\n`);
 }
@@ -134,8 +135,8 @@ async function testDisconnect(client: MQTTClient) {
   console.log('📝 Test 8: Disconnect Test');
   
   try {
-    await client.disconnect();
-    const isConnected = client.isConnected();
+    await client.disconnectAsync();
+    const isConnected = client.getIsConnected();
     console.log(`   Connected after disconnect: ${isConnected}`);
     console.log('   ✅ Disconnected successfully\n');
   } catch (error) {

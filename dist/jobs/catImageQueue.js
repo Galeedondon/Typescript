@@ -1,6 +1,6 @@
 import { Queue, Worker, QueueEvents } from 'bullmq';
 import Redis from 'ioredis';
-import { insertCatImage, testMQTT } from '../routes/myTestMqtt.js';
+import { CatImageController } from '../controllers/CatImageController.js';
 // Redis 连接配置
 const redisConnection = {
     host: 'localhost',
@@ -12,12 +12,14 @@ export const redisClient = new Redis(redisConnection);
 export const catImageQueue = new Queue('cat-image-jobs', { connection: redisConnection });
 // 创建队列事件
 const queueEvents = new QueueEvents('cat-image-jobs', { connection: redisConnection });
+// 初始化 Controller
+const catImageController = new CatImageController();
 // 处理插入任务
 const insertWorker = new Worker('cat-image-jobs', async (job) => {
     if (job.name === 'insert-cat-image') {
         console.log(`\n🔄 [${new Date().toISOString()}] 执行任务: 插入猫咪图片`);
         try {
-            await insertCatImage();
+            await catImageController.insertCatImage();
             console.log(`✅ 插入任务完成`);
         }
         catch (error) {
@@ -28,7 +30,7 @@ const insertWorker = new Worker('cat-image-jobs', async (job) => {
     else if (job.name === 'mqtt-test') {
         console.log(`\n🔄 [${new Date().toISOString()}] 执行任务: MQTT 发布与订阅测试`);
         try {
-            await testMQTT();
+            await catImageController.testMQTT();
             console.log(`✅ MQTT 测试完成`);
         }
         catch (error) {
